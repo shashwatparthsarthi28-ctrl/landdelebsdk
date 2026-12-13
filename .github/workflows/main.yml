@@ -1,0 +1,52 @@
+vname: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show repo files
+        run: |
+          ls -la
+          ls -la lib
+
+      - name: Make sure our app code is present
+        run: |
+          test -f pubspec.yaml || (echo "pubspec.yaml repo ke root mein nahi hai" && exit 1)
+          grep -q "AutomateApp" lib/main.dart || (echo "lib/main.dart humara code nahi hai" && exit 1)
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android files only (lib/ untouched)
+        run: |
+          rm -rf android
+          flutter create --platforms=android --project-name automate --org com.automate /tmp/scaffold
+          cp -r /tmp/scaffold/android ./android
+
+      - name: Confirm main.dart is still ours
+        run: grep -q "AutomateApp" lib/main.dart
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: automate-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
